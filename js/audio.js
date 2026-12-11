@@ -8,10 +8,17 @@ export class Synth {
   init() {
     if (this.ctx) { this.ctx.resume(); return; }
     const ctx = (this.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
+    // cadena maestra: compresor tipo limitador + soft-clip (tanh) → nunca satura aunque toquen 80
     this.comp = ctx.createDynamicsCompressor();
-    this.comp.threshold.value = -14; this.comp.ratio.value = 4;
-    this.master = ctx.createGain(); this.master.gain.value = 0.9;
-    this.master.connect(this.comp).connect(ctx.destination);
+    this.comp.threshold.value = -18; this.comp.knee.value = 6; this.comp.ratio.value = 12;
+    this.comp.attack.value = 0.002; this.comp.release.value = 0.12;
+    const clip = ctx.createWaveShaper(); const curve = new Float32Array(2048);
+    for (let i = 0; i < 2048; i++) { const x = (i / 1023.5) - 1; curve[i] = Math.tanh(1.4 * x) / Math.tanh(1.4); }
+    clip.curve = curve;
+    this.out_ = ctx.createGain(); this.out_.gain.value = 0.85;
+    this.master = ctx.createGain(); this.master.gain.value = 0.8;
+    this.master.connect(this.comp).connect(clip).connect(this.out_).connect(ctx.destination);
+    this.voices = new Map();
     // envío de delay (eco) para melodía / fx
     this.delay = ctx.createDelay(1); this.fb = ctx.createGain(); this.wet = ctx.createGain();
     this.fb.gain.value = 0.32; this.wet.gain.value = 0.28;
@@ -22,7 +29,7 @@ export class Synth {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.analyser = ctx.createAnalyser(); this.analyser.fftSize = 256;
-    this.comp.connect(this.analyser);
+    this.out_.connect(this.analyser);
   }
   setBpm(bpm) { if (this.delay) this.delay.delayTime.value = (60 / bpm) * 0.75; }
   get now() { return this.ctx ? this.ctx.currentTime : 0; }
@@ -52,6 +59,15 @@ export class Synth {
   play(inst, pad, t = this.now, vel = 1, pan = 0) {
     if (!this.ctx) return;
     t = Math.max(t, this.now);
+    // limitador de voces: el mismo sonido en el mismo paso suena UNA vez (como una sección),
+    // y por instrumento máximo 3 voces por paso; el volumen baja con la raíz de las voces
+    const slot = Math.round(t * 200), k1 = inst + pad + ':' + Math.sign(pan) + ':' + slot, k2 = inst + ':' + slot;
+    if (this.voices.has(k1)) return;
+    const nv = (this.voices.get(k2) || 0) + 1;
+    if (nv > 3) return;
+    this.voices.set(k1, 1); this.voices.set(k2, nv);
+    if (this.voices.size > 4000) this.voices.clear();
+    vel /= Math.sqrt(nv);
     const fn = this[inst]; if (fn) fn.call(this, pad, t, vel, pan);
   }
 
