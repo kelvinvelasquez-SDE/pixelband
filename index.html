@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelBand — batalla de bandas en vivo</title>
+<meta name="description" content="Juego musical multijugador en vivo con Supabase Realtime: escanea, toca y gana.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
+<script>if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !location.hash) location.replace('/play');</script>
+</head>
+<body class="crt">
+<canvas id="bg"></canvas>
+<main class="landing">
+  <div class="logo">PIXELBAND</div>
+  <p>Batalla de bandas en vivo. La pantalla es el escenario; tu celular, el instrumento.<br>Cada toque se cuantiza al beat: todos suenan a tiempo sin saber música.</p>
+  <div class="row">
+    <a href="/screen" style="background:var(--a);box-shadow:0 0 30px var(--a)">📺 PANTALLA</a>
+    <a href="/play" style="background:var(--b);color:#fff;box-shadow:0 0 30px var(--b)">📱 TOCAR</a>
+  </div>
+  <p>Supabase: Realtime (Broadcast + Presence) · Auth anónima · Postgres + RLS · Storage · Edge Functions (IA) · pg_cron</p>
+</main>
+<script type="module">import { startBg } from '/js/bg.js'; startBg(document.getElementById('bg'));</script>
+</body>
+</html>
