@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0d1a">
+<title>PixelBand — Toca</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
+</head>
+<body>
+<main class="phone" id="phone">
+  <header class="ph-head">
+    <div class="av"><div id="av"></div></div>
+    <div class="info"><div class="bandname" id="bandname">…</div><div class="inst" id="inst"></div><div class="me" id="me"></div></div>
+    <div class="sc" id="sc">0</div>
+  </header>
+  <div class="status" id="status">Conectando…</div>
+  <div class="pads" id="pads"></div>
+  <div class="votes" id="votes">
+    <button class="v1" data-v="v1">🔥<br>RÁPIDO</button>
+    <button class="v2" data-v="v2">😎<br>CHILL</button>
+  </div>
+  <div class="song" id="song"><div>🎵 CANCIÓN GANADORA</div><b id="songName"></b><button id="dl">⬇ DESCARGAR MIDI</button></div>
+</main>
+<div class="join" id="join">
+  <div class="logo">PIXELBAND</div>
+  <p>Únete a una banda, toca tu instrumento<br>y gana la batalla en la pantalla grande.</p>
+  <button id="joinBtn">🎸 ¡A TOCAR!</button>
+  <p id="joinMsg"></p>
+</div>
+<script type="module" src="/js/play.js"></script>
+</body>
+</html>
