@@ -97,7 +97,7 @@ function onState(s) {
     lobby: '¡Estás dentro! Practica mientras inicia la ronda 🎶',
     live: `🔴 EN VIVO · ${s.left}s · ¡toca a tiempo!`,
     drumroll: '🥁 Redoble… ¿quién gana?',
-    winner: s.winner === 'tie' ? '🤝 ¡EMPATE!' : s.winner === band ? '🏆 ¡GANÓ TU BANDA!' : `GANÓ BANDA ${BANDS[s.winner]?.name || ''} 😤`,
+    winner: s.winner === 'tie' ? '🤝 ¡EMPATE!' : s.winner === band ? '🏆 ¡GANO TU BANDA!' : `GANO BANDA ${BANDS[s.winner]?.name || ''} 😤`,
     vote: `🗳️ Vota el encore · ${s.left}s`,
     encore: `✨ ENCORE · ${s.bpm} BPM · ¡todos juntos! ${s.left}s`,
   }[s.phase] || '';

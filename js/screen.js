@@ -133,7 +133,7 @@ function renderSlots() {
         s.more.style.display = hs.length > 1 ? '' : 'none'; s.more.textContent = '+' + (hs.length - 1);
       } else {
         bots++; s.el.classList.add('bot'); s.sprite.set(s.def);
-        s.who.textContent = `🤖 BOT · ¡ÚNETE!`; s.more.style.display = 'none';
+        s.who.textContent = `🤖 BOT · ¡UNETE!`; s.more.style.display = 'none';
       }
     }
     $('count' + b).textContent = `👥 ${total} músico${total === 1 ? '' : 's'}${bots ? ` · 🤖 ${bots} bot${bots > 1 ? 's' : ''} tocando ${INST_ORDER.filter((i) => !humans(b, i).length).map((i) => INSTRUMENTS[i].label.toLowerCase()).join(', ')}… ¡únete!` : ''}`;
@@ -181,7 +181,7 @@ startBg($('bg'), () => ({
 // ---------- timer / HUD ----------
 function updatePhaseLabel() {
   const n = players.size;
-  const lbl = { lobby: 'LOBBY', live: '🔴 EN VIVO', drumroll: '🥁 …', winner: '🏆 GANADOR', vote: '🗳️ VOTACIÓN', encore: '✨ ENCORE' }[S.phase];
+  const lbl = { lobby: 'LOBBY', live: '🔴 EN VIVO', drumroll: '🥁 …', winner: '🏆 GANADOR', vote: '🗳️ VOTACION', encore: '✨ ENCORE' }[S.phase];
   $('phase').innerHTML = `${lbl} · <b>${n}</b> jugador${n === 1 ? '' : 'es'}${user ? '' : ' · sin-auth'}`;
 }
 function hud() {
@@ -289,14 +289,14 @@ async function showWinner() {
   S.winner = w; S.phase = 'winner'; updatePhaseLabel();
   const col = w === 'tie' ? [BANDS.A.color, BANDS.B.color, '#fff'] : [BANDS[w].color, '#fff', BANDS[w].color];
   confetti($('confetti'), col); synth.fanfare();
-  const title = w === 'tie' ? '¡EMPATE ÉPICO!' : `¡GANA BANDA ${BANDS[w].name}!`;
+  const title = w === 'tie' ? '¡EMPATE EPICO!' : `¡GANA BANDA ${BANDS[w].name}!`;
   const gcls = w === 'tie' ? 'glow-e' : w === 'A' ? 'glow-a' : 'glow-b';
   const wc = w === 'tie' ? '#ffd23f' : BANDS[w].color;
   overlay(`<h1 class="${gcls} pop">${title}</h1>
     <h2><span class="glow-a">${S.scores.A}</span> vs <span class="glow-b">${S.scores.B}</span></h2>
     <div class="songname" style="--wc:${wc}" id="songName">🤖 La IA está bautizando tu canción…</div>
     <p class="comment" id="songComment"></p>
-    <div id="mwrap" style="display:${micStream ? 'flex' : 'none'};flex-direction:column;align-items:center;gap:1vh"><div class="small">👏 APLAUSÓMETRO</div><div class="meter"><i id="meterFill"></i></div></div>`);
+    <div id="mwrap" style="display:${micStream ? 'flex' : 'none'};flex-direction:column;align-items:center;gap:1vh"><div class="small">👏 APLAUSOMETRO</div><div class="meter"><i id="meterFill"></i></div></div>`);
   broadcastState();
   const wb = w === 'tie' ? 'A' : w;
   const stats = statsFor(wb);
@@ -320,8 +320,8 @@ async function persist(w, stats) {
 function voteCounts() { let v1 = 0, v2 = 0; for (const c of S.votes.values()) c === 'v1' ? v1++ : v2++; return { v1, v2 }; }
 function startVote() {
   S.phase = 'vote'; S.votes = new Map(); S.voteId++; S.endsAt = Date.now() + 12000; updatePhaseLabel();
-  overlay(`<h2 class="glow-e">🗳️ ¿CÓMO CERRAMOS EL ENCORE?</h2><p>Vota desde tu celular · 1 voto por persona</p>
-    <div class="votebar"><div class="v1" id="vb1" style="flex-grow:1">🔥 RÁPIDO <span id="vn1">0</span></div><div class="v2" id="vb2" style="flex-grow:1">😎 CHILL <span id="vn2">0</span></div></div>
+  overlay(`<h2 class="glow-e">🗳️ ¿COMO CERRAMOS EL ENCORE?</h2><p>Vota desde tu celular · 1 voto por persona</p>
+    <div class="votebar"><div class="v1" id="vb1" style="flex-grow:1">🔥 RAPIDO <span id="vn1">0</span></div><div class="v2" id="vb2" style="flex-grow:1">😎 CHILL <span id="vn2">0</span></div></div>
     <h1 id="vtime" class="glow-e">12</h1>`);
   broadcastState();
 }
@@ -351,7 +351,7 @@ function startEncore() {
   rebaseClock(fast ? 140 : 92);
   S.phase = 'encore'; S.endsAt = Date.now() + ENCORE_SECONDS * 1000; updatePhaseLabel();
   $('screen').classList.add('encore');
-  overlay(`<h1 class="glow-e pop">✨ ENCORE ✨</h1><h2>${fast ? '🔥 RÁPIDO · 140 BPM' : '😎 CHILL · 92 BPM'} — ¡TODOS JUNTOS, UNA SOLA ORQUESTA!</h2>
+  overlay(`<h1 class="glow-e pop">✨ ENCORE ✨</h1><h2>${fast ? '🔥 RAPIDO · 140 BPM' : '😎 CHILL · 92 BPM'} — ¡TODOS JUNTOS, UNA SOLA ORQUESTA!</h2>
     <div class="encore-row" id="encRow"></div><h2 class="glow-e" id="encTimer"></h2>`, 'encore');
   ov.style.background = 'rgba(5,6,14,.45)';
   buildEncore(); broadcastState();

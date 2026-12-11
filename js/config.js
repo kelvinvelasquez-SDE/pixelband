@@ -11,10 +11,10 @@ export const BANDS = {
 };
 
 export const INSTRUMENTS = {
-  perc:   { label: 'PERCUSIÓN', emoji: '🥁', pads: ['BOMBO', 'TAROLA', 'HI-HAT', 'PLATILLO'], grid: 1 },
+  perc:   { label: 'PERCUSION', emoji: '🥁', pads: ['BOMBO', 'TAROLA', 'HI-HAT', 'PLATILLO'], grid: 1 },
   bass:   { label: 'BAJO',      emoji: '🎸', pads: ['LA', 'DO', 'RE', 'MI'], grid: 2 },
-  melody: { label: 'MELODÍA',   emoji: '🎹', pads: ['LA', 'DO', 'RE', 'MI'], grid: 2 },
-  fx:     { label: 'EFECTOS',   emoji: '🎛️', pads: ['LÁSER', 'YEAH', 'SCRATCH', 'ARPEGIO'], grid: 1 },
+  melody: { label: 'MELODIA',   emoji: '🎹', pads: ['LA', 'DO', 'RE', 'MI'], grid: 2 },
+  fx:     { label: 'EFECTOS',   emoji: '🎛️', pads: ['LASER', 'YEAH', 'SCRATCH', 'ARPEGIO'], grid: 1 },
 };
 export const INST_ORDER = ['perc', 'bass', 'melody', 'fx'];
 
