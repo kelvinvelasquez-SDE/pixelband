@@ -15,6 +15,7 @@ const S = {
   phase: 'lobby', endsAt: 0, scores: { A: 0, B: 0 }, winner: null, song: null,
   votes: new Map(), bpm: BPM, roundId: null, voteId: 0,
 };
+const HOST_ID = uuid();            // los celulares siguen a UNA sola pantalla
 const players = new Map();      // id -> info de presence
 const pstats = new Map();       // id -> {taps:[], lastPad}
 let pattern = { A: [], B: [], E: [] };
@@ -35,13 +36,13 @@ const BOT = {
   perc:   [0, -1, 2, -1, 1, -1, 2, -1, 0, -1, 2, 0, 1, -1, 2, 2],
   bass:   [0, -1, -1, -1, -1, -1, 0, -1, 1, -1, -1, -1, 2, -1, 3, -1],
   melody: [-1, -1, 0, -1, -1, -1, 1, -1, -1, -1, 2, -1, 3, -1, 2, -1],
-  fx:     [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, 3, -1],
+  fx:     [-1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1, 0, -1, 3, -1],
 };
 const BOT_B = { // variación para la banda B
   perc:   [0, -1, 2, 2, 1, -1, 2, -1, -1, 0, 2, -1, 1, -1, 2, -1],
   bass:   [3, -1, -1, 3, -1, -1, 2, -1, 1, -1, -1, -1, 0, -1, -1, -1],
   melody: [3, -1, -1, -1, 2, -1, -1, -1, 1, -1, 2, -1, 0, -1, -1, -1],
-  fx:     [-1, -1, -1, -1, -1, -1, 2, -1, -1, -1, -1, -1, -1, -1, -1, -1],
+  fx:     [-1, -1, -1, -1, -1, -1, 2, -1, -1, -1, 1, -1, -1, -1, 3, -1],
 };
 const panOf = (b) => (b === 'A' ? -0.45 : b === 'B' ? 0.45 : 0);
 function scheduleStep(i, t) {
@@ -52,7 +53,6 @@ function scheduleStep(i, t) {
   const bands = S.phase === 'encore' ? ['E'] : ['A', 'B'];
   for (const b of bands) for (const inst of INST_ORDER) {
     if (humans(b, inst).length) continue;
-    if (inst === 'melody' && (i >> 4) % 2 === 1 && b !== 'E') continue; // la melodía bot descansa un compás
     const pad = (b === 'B' ? BOT_B : BOT)[inst][i % 16];
     if (pad < 0) continue;
     synth.play(inst, pad, t, vel, panOf(b));
@@ -200,7 +200,16 @@ function hud() {
   else if (S.phase === 'encore' && Date.now() >= S.endsAt) finishEncore();
 }
 setInterval(hud, 200);
-setInterval(() => broadcastState(), 1000);
+// el estado se reparte a TODOS los celulares: con mucha gente se manda cada 2 s (los cels interpolan el reloj)
+(function stateLoop() { broadcastState(); setTimeout(stateLoop, players.size > 20 ? 2000 : 1000); })();
+// presupuesto de eventos Realtime (Free = 100/s). ?budget=500 si el proyecto es Pro.
+const BUDGET = +(new URLSearchParams(location.search).get('budget') || 100);
+function tapWindow() { // ms que cada celular agrupa sus toques antes de enviarlos
+  const n = Math.max(1, players.size);
+  const stateEv = n / (n > 20 ? 2 : 1), beatEv = n / 5;          // estado + latidos
+  const M = Math.max(4, (BUDGET * 0.75 - stateEv - beatEv) / 2);  // msgs de toques/s (envío + entrega = 2)
+  return Math.round(Math.min(4000, Math.max(120, (1000 * n) / M)));
+}
 
 // ---------- realtime ----------
 function broadcastState() {
@@ -208,7 +217,8 @@ function broadcastState() {
   const v = voteCounts();
   chan.send({ type: 'broadcast', event: 'state', payload: {
     phase: S.phase, left: Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000)), scores: S.scores, winner: S.winner,
-    song: S.song && { name: S.song.name, comment: S.song.comment, band: S.song.band }, votes: v, voteId: S.voteId, bpm: S.bpm,
+    song: S.song && { name: S.song.name, comment: S.song.comment, band: S.song.band }, songId: S.song?.id, songBpm: S.song?.bpm, votes: v,
+    host: HOST_ID, names: S.names, win: tapWindow(), now: Date.now(), beat0: audioOn ? Date.now() - (synth.now - t0) * 1000 : 0, voteId: S.voteId, bpm: S.bpm, dur: { live: ROUND_SECONDS, vote: VOTE_SECONDS, encore: ENCORE_SECONDS }[S.phase] || 0,
   } });
 }
 function broadcastSong() {
@@ -217,22 +227,43 @@ function broadcastSong() {
 async function connect() {
   user = await ensureAuth();
   const key = 'host-' + (user?.id || uuid());
-  chan = room(key);
-  chan.on('presence', { event: 'sync' }, () => {
-    const st = chan.presenceState(); players.clear();
-    for (const k in st) for (const m of st[k]) if (m.role === 'player') players.set(m.id, m);
-    renderSlots();
+  chan = room(key);  // room:main → el host publica `state` y anuncia su Presence
+  // room:input → SOLO la pantalla se suscribe. Los celulares envían por REST: sin fan-out N².
+  const input = sb.channel('room:input', { config: { broadcast: { self: false } } });
+  input.on('broadcast', { event: 'join' }, ({ payload }) => seen(payload));
+  input.on('broadcast', { event: 'taps' }, ({ payload }) => {
+    seen(payload);
+    for (const t of (payload.taps || []).slice(0, 24)) setTimeout(() => onTap({ ...payload, pad: t.p | 0 }), Math.min(4000, t.dt | 0));
   });
-  chan.on('broadcast', { event: 'tap' }, ({ payload }) => onTap(payload));
-  chan.on('broadcast', { event: 'hello' }, () => { broadcastState(); broadcastSong(); });
-  chan.on('broadcast', { event: 'vote' }, ({ payload }) => {
+  input.on('broadcast', { event: 'vote' }, ({ payload }) => {
     if (S.phase !== 'vote' || payload.voteId !== S.voteId || S.votes.has(payload.id)) return; // 1 voto por persona
-    S.votes.set(payload.id, payload.choice === 'v1' ? 'v1' : 'v2'); renderVote(); broadcastState();
+    S.votes.set(payload.id, payload.choice === 'v1' ? 'v1' : 'v2'); renderVote();
   });
+  input.subscribe();
   chan.subscribe(async (status) => {
     if (status === 'SUBSCRIBED') { await chan.track({ role: 'host', at: Date.now() }); updatePhaseLabel(); broadcastState(); }
   });
 }
+
+function seen(p) {
+  if (!p?.id || !INSTRUMENTS[p.inst] || !['A', 'B'].includes(p.band)) return;
+  const was = players.get(p.id);
+  players.set(p.id, { id: p.id, band: p.band, inst: p.inst, name: String(p.name || '').slice(0, 16), avatar: p.avatar, seen: Date.now() });
+  if (!was || was.band !== p.band || was.inst !== p.inst) renderSlots();
+}
+setInterval(() => { // quien no da señales en 35 s se va
+  let ch = false; for (const [id, p] of players) if (Date.now() - p.seen > 35000) { players.delete(id); ch = true; }
+  if (ch) renderSlots();
+}, 5000);
+
+// ---------- nombres épicos de bandas (al azar en cada ronda) ----------
+const N1 = ['LOS DRAGONES', 'ESCUADRON', 'LOS TITANES', 'LA LEGION', 'LOS CICLONES', 'LOS FANTASMAS', 'LA PANDILLA', 'LOS GUERREROS', 'LOS REYES', 'LOS PIRATAS', 'LA BRIGADA', 'LOS MUTANTES'];
+const N2 = ['DE NEON', 'DEL VOLCAN', 'CUANTICOS', 'DEL TRUENO', 'PIXELADOS', 'DE LA PUPUSA', 'GALACTICOS', 'DEL BEAT', 'TURBO', 'DEL ARCADE', 'DE FUEGO', 'ELECTRICOS'];
+function randomNames() {
+  const a1 = pick(N1), a2 = pick(N2), b1 = pick(N1.filter((x) => x !== a1)), b2 = pick(N2.filter((x) => x !== a2));
+  return { A: a1 + ' ' + a2, B: b1 + ' ' + b2 };
+}
+function showNames() { $('nameA').textContent = S.names.A; $('nameB').textContent = S.names.B; }
 
 // ---------- fases ----------
 const ov = $('ov');
@@ -241,7 +272,7 @@ function hideOverlay() { ov.className = 'overlay'; ov.innerHTML = ''; }
 
 async function startRound() {
   if (S.phase !== 'lobby' || !audioOn) return;
-  S.scores = { A: 0, B: 0 }; S.winner = null; S.song = null; pattern = { A: [], B: [], E: [] };
+  S.scores = { A: 0, B: 0 }; S.winner = null; S.song = null; S.names = randomNames(); showNames(); pattern = { A: [], B: [], E: [] };
   stepHits = new Map(); bandStats = { A: {}, B: {} }; pstats.clear();
   S.phase = 'live'; S.endsAt = Date.now() + ROUND_SECONDS * 1000; S.roundId = null;
   synth.perc(3, synth.now + 0.02, 0.8, 0);
@@ -261,7 +292,7 @@ function statsFor(b) {
   const bs = bandStats[b] || {};
   const taps = bs.taps || 0;
   return {
-    band: b, bandName: 'Banda ' + BANDS[b].name, score: S.scores[b], players: [...players.values()].filter((p) => p.band === b).length,
+    band: b, bandName: S.names[b], score: S.scores[b], players: [...players.values()].filter((p) => p.band === b).length,
     instruments: bs.inst || {}, taps, distinctNotes: Object.keys(bs.pads || {}).length,
     sync: taps ? Math.round(100 * (bs.sync || 0) / taps) : 0, spamBlocked: bs.spam || 0, bpm: S.bpm,
     rival: { score: S.scores[b === 'A' ? 'B' : 'A'] },
@@ -270,6 +301,7 @@ function statsFor(b) {
 const ADJ = ['Neón', 'Turbo', 'Cósmica', 'Pixelada', 'Volcánica', 'Salvaje', 'Galáctica', 'Eléctrica', 'Nocturna'];
 const NOUN = ['Pupusa', 'Tormenta', 'Cumbia', 'Tortuga', 'Explosión', 'Fiesta', 'Volcán', 'Odisea', 'Chancleta'];
 const COM = ['Sonó como un arcade en llamas. ¡Bravo!', 'El público no sabía música… y aun así lo logró.', 'Ritmo pixel perfecto, groove de 8 bits.', 'Esto merece un remix en Postgres.'];
+const VOTE_SECONDS = 15;
 const pick = (a) => a[(Math.random() * a.length) | 0];
 async function nameSong(stats) {
   try {
@@ -289,7 +321,7 @@ async function showWinner() {
   S.winner = w; S.phase = 'winner'; updatePhaseLabel();
   const col = w === 'tie' ? [BANDS.A.color, BANDS.B.color, '#fff'] : [BANDS[w].color, '#fff', BANDS[w].color];
   confetti($('confetti'), col); synth.fanfare();
-  const title = w === 'tie' ? '¡EMPATE EPICO!' : `¡GANA BANDA ${BANDS[w].name}!`;
+  const title = w === 'tie' ? '¡EMPATE EPICO!' : `¡GANAN ${S.names[w]}!`;
   const gcls = w === 'tie' ? 'glow-e' : w === 'A' ? 'glow-a' : 'glow-b';
   const wc = w === 'tie' ? '#ffd23f' : BANDS[w].color;
   overlay(`<h1 class="${gcls} pop">${title}</h1>
@@ -305,7 +337,7 @@ async function showWinner() {
   S.song = { ...named, band: w, bpm: S.bpm, pattern: pat };
   $('songName') && ($('songName').textContent = `🎵 “${named.name}”`);
   $('songComment') && ($('songComment').textContent = (named.ai ? '🤖 ' : '') + named.comment);
-  broadcastState(); broadcastSong(); persist(w, stats);
+  await persist(w, stats); broadcastState(); if (!S.song.id) broadcastSong(); // con DB, los cels leen la canción de Postgres
   setTimeout(startVote, 9000);
 }
 async function persist(w, stats) {
@@ -319,10 +351,10 @@ async function persist(w, stats) {
 }
 function voteCounts() { let v1 = 0, v2 = 0; for (const c of S.votes.values()) c === 'v1' ? v1++ : v2++; return { v1, v2 }; }
 function startVote() {
-  S.phase = 'vote'; S.votes = new Map(); S.voteId++; S.endsAt = Date.now() + 12000; updatePhaseLabel();
+  S.phase = 'vote'; S.votes = new Map(); S.voteId = Date.now(); S.endsAt = Date.now() + VOTE_SECONDS * 1000; updatePhaseLabel();
   overlay(`<h2 class="glow-e">🗳️ ¿COMO CERRAMOS EL ENCORE?</h2><p>Vota desde tu celular · 1 voto por persona</p>
     <div class="votebar"><div class="v1" id="vb1" style="flex-grow:1">🔥 RAPIDO <span id="vn1">0</span></div><div class="v2" id="vb2" style="flex-grow:1">😎 CHILL <span id="vn2">0</span></div></div>
-    <h1 id="vtime" class="glow-e">12</h1>`);
+    <h1 id="vtime" class="glow-e">15</h1>`);
   broadcastState();
 }
 function renderVote() {
@@ -393,7 +425,7 @@ import('https://esm.sh/qrcode@1.5.4').then(({ default: QR }) => {
   QR.toCanvas(c, joinUrl, { margin: 1, width: 640, errorCorrectionLevel: 'M', color: { dark: '#0b0d1a', light: '#ffffff' } });
 }).catch(() => { $('qr').innerHTML = `<img alt="QR" src="https://api.qrserver.com/v1/create-qr-code/?size=600x600&data=${encodeURIComponent(joinUrl)}">`; });
 
-buildSlots(); renderSlots(); requestAnimationFrame(frame); connect();
+S.names = randomNames(); showNames(); buildSlots(); renderSlots(); requestAnimationFrame(frame); connect();
 $('audioBtn').onclick = () => { synth.init(); audioOn = true; startClock(); hideOverlay(); };
 $('startBtn').onclick = startRound;
 $('replayBtn').onclick = replay; $('midiBtn').onclick = midi;

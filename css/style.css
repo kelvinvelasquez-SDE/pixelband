@@ -132,3 +132,35 @@ button { font-family: var(--font); cursor: pointer; border: 0; color: inherit; }
 .landing .row { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
 .landing a { font-size: clamp(12px, 2vw, 24px); padding: 20px 28px; border-radius: 14px; text-decoration: none; color: #000; }
 .landing p { font-size: clamp(9px, 1.1vw, 14px); color: var(--dim); line-height: 1.8; max-width: 760px; }
+
+/* HUD del celular: tiempo y fase siempre visibles */
+.hud { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.hud-phase { font-size: 11px; color: var(--c); text-shadow: 0 0 8px var(--c); }
+.hud-time { font-size: 26px; color: #fff; font-variant-numeric: tabular-nums; }
+.hud-time.low { color: var(--e); animation: blink .5s steps(2) infinite; }
+.tbar { height: 10px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+.tbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--c), #fff); box-shadow: 0 0 12px var(--c); transition: width .25s linear; }
+.status { color: var(--dim); }
+.bigmsg { display: none; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; font-size: clamp(16px, 6vw, 30px); line-height: 1.5; }
+.bigmsg small { font-size: clamp(10px, 3.2vw, 14px); color: var(--dim); line-height: 1.7; }
+.phone.msgmode .pads { display: none; } .phone.msgmode .bigmsg { display: flex; }
+.pad .k { font-size: clamp(26px, 10vw, 52px); }
+.pad .n { font-size: clamp(9px, 2.6vw, 13px); }
+.vq { text-align: center; font-size: 13px; line-height: 1.7; color: var(--e); }
+.vq small, .votes small { font-size: 10px; opacity: .8; }
+.votes button { touch-action: manipulation; }
+.votes.done button:not(.chosen) { opacity: .25; }
+.phone.voting .song, .phone.live .song { display: none !important; }
+
+.ph-head .bandname { font-size: clamp(12px, 4.2vw, 18px); line-height: 1.4; }
+.ph-head .sc small { font-size: 8px; color: var(--dim); }
+.beatdots { display: flex; gap: 6px; }
+.beatdots i { width: 12px; height: 12px; border-radius: 3px; background: rgba(255,255,255,.15); }
+.beatdots i.on { background: var(--c); box-shadow: 0 0 12px var(--c); }
+.pads.beat .pad { animation: padbeat .22s ease-out; }
+@keyframes padbeat { 0% { box-shadow: 0 0 26px var(--c), 0 8px 0 rgba(0,0,0,.6); border-color: #fff; } 100% { } }
+.combo { position: fixed; top: 46%; left: 0; right: 0; text-align: center; font-size: 13px; color: var(--e); text-shadow: 0 0 10px var(--e); pointer-events: none; z-index: 5; }
+.toast { position: fixed; left: 50%; top: 38%; transform: translate(-50%, 0) scale(.6); font-size: clamp(14px, 5vw, 22px); color: #fff; text-shadow: 0 0 12px var(--c), 0 3px 0 #000; opacity: 0; pointer-events: none; z-index: 6; white-space: nowrap; transition: opacity .4s, transform .4s; }
+.toast.show { opacity: 1; transform: translate(-50%, -30px) scale(1); transition: none; }
+.toast.warn { color: var(--e); text-shadow: 0 0 12px #f00, 0 3px 0 #000; }
+.band-name { line-height: 1.3; }

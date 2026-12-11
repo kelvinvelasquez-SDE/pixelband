@@ -17,17 +17,27 @@
     <div class="info"><div class="bandname" id="bandname">…</div><div class="inst" id="inst"></div><div class="me" id="me"></div></div>
     <div class="sc" id="sc">0</div>
   </header>
+  <div class="hud">
+    <div class="hud-phase" id="hphase">CONECTANDO</div>
+    <div class="beatdots" id="beatdots"><i></i><i></i><i></i><i></i></div>
+    <div class="hud-time" id="htime"></div>
+  </div>
+  <div class="combo" id="combo"></div>
+  <div class="toast" id="toast"></div>
+  <div class="tbar"><i id="tbar"></i></div>
   <div class="status" id="status">Conectando…</div>
+  <div class="bigmsg" id="bigmsg"></div>
   <div class="pads" id="pads"></div>
   <div class="votes" id="votes">
-    <button class="v1" data-v="v1">🔥<br>RAPIDO</button>
-    <button class="v2" data-v="v2">😎<br>CHILL</button>
+    <div class="vq">¿COMO CERRAMOS EL ENCORE?<br><small>Toca una opcion · 1 voto</small></div>
+    <button class="v1" data-v="v1">🔥 RAPIDO<br><small>140 BPM</small></button>
+    <button class="v2" data-v="v2">😎 CHILL<br><small>92 BPM</small></button>
   </div>
   <div class="song" id="song"><div>🎵 CANCION GANADORA</div><b id="songName"></b><button id="dl">⬇ DESCARGAR MIDI</button></div>
 </main>
 <div class="join" id="join">
   <div class="logo">PIXELBAND</div>
-  <p>Únete a una banda, toca tu instrumento<br>y gana la batalla en la pantalla grande.</p>
+  <p>Te toca una banda y un instrumento.<br>Toca al ritmo de las luces y gana<br>la batalla en la pantalla grande.</p>
   <button id="joinBtn">🎸 ¡A TOCAR!</button>
   <p id="joinMsg"></p>
 </div>
