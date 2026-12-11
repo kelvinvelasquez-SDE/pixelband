@@ -18,6 +18,13 @@ La pantalla es el host y lleva un beat clock en WebAudio. Cada toque se *snapea*
 | **Edge Functions** | `name-song`: la IA (gpt-4o-mini → gpt-4.1-mini) nombra y comenta la canción; la API key nunca llega al cliente. Si falla, se usan nombres locales |
 | **Cron** | `pg_cron` cada minuto cierra las rondas huérfanas de más de 120 s |
 
+## Escala (plan Free: 100 eventos Realtime/s, contando cada entrega)
+- **Fan-in, no fan-out:** los toques van por `room:input`, al que solo está suscrita la pantalla. Los celulares envían por REST, así que un toque no se reenvía a los demás celulares (antes eran N² mensajes).
+- **Lotes adaptativos:** la pantalla calcula cada cuántos ms agrupa sus toques cada celular, según cuánta gente hay, para no pasarse del presupuesto. Luego vuelve a tocar el lote respetando sus tiempos. La cuantización lo mantiene en el beat.
+- **Estado cada 1–2 s:** los celulares interpolan el reloj y el metrónomo localmente.
+- **Roster desde Postgres:** la asignación de banda e instrumento lee `players` en lugar de Presence.
+- Proyecto Pro: abrir la pantalla con `/screen?budget=500`.
+
 ## Reglas
 - Asignación: banda con menos gente e instrumento faltante (percusión / bajo / melodía / efectos).
 - Las vacantes las cubren bots: "🤖 BOT · ¡ÚNETE!".
