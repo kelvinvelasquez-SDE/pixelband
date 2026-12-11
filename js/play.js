@@ -67,11 +67,11 @@ const publicMe = () => ({ id: me.id, band: me.band, inst: me.inst, name: me.name
 
 // ---------- UI ----------
 const PAD_EMOJI = { perc: ['🥁', '🪘', '🎩', '💥'], bass: ['🎸', '🎸', '🎸', '🎸'], melody: ['🎹', '🎹', '🎹', '🎹'], fx: ['⚡', '🗣️', '💿', '✨'] };
-const PHASE_LBL = { lobby: 'CALENTANDO', live: '🔴 EN VIVO', drumroll: '🥁 REDOBLE', winner: '🏆 RESULTADO', vote: '🗳️ VOTACION', encore: '✨ ENCORE' };
+const PHASE_LBL = { countdown: '🥊 PREPARADOS', lobby: 'CALENTANDO', live: '🔴 EN VIVO', drumroll: '🥁 REDOBLE', winner: '🏆 RESULTADO', vote: '🗳️ VOTACION', encore: '✨ ENCORE' };
 const bandName = (b) => b === 'E' ? 'LA GRAN ORQUESTA' : (state.names?.[b] || 'BANDA ' + BANDS[b].name);
 function render() {
   const band = state.phase === 'encore' ? 'E' : me.band;
-  const msgmode = ['drumroll', 'winner'].includes(state.phase);
+  const msgmode = ['drumroll', 'winner', 'countdown'].includes(state.phase);
   $('phone').className = `phone ${band} ${state.phase}` + (state.phase === 'vote' ? ' voting' : '') + (msgmode ? ' msgmode' : '');
   $('bandname').textContent = bandName(band);
   const I = INSTRUMENTS[me.inst];
@@ -121,7 +121,7 @@ function toast(t, cls) {
 
 // ---------- estado desde la pantalla ----------
 let endsAtLocal = 0, dur = 0, clockOff = null;
-let hostId = null, hostSeen = 0;
+let hostId = null, hostSeen = 0, lastCount = null;
 function onState(s) {
   // candado: seguir a una sola pantalla (si hay dos abiertas); cambiar solo si la nuestra calla 6 s
   if (!s.host || (hostId && s.host !== hostId && Date.now() - hostSeen < 6000)) return;
@@ -146,6 +146,13 @@ function onState(s) {
     encore: `¡Todas las bandas juntas a ${s.bpm} BPM! Toca sin parar 🎉`,
   }[s.phase] || '';
   $('status').textContent = hint;
+  if (s.phase === 'countdown') {
+    if (s.count !== lastCount && s.count !== 'VS' && navigator.vibrate) navigator.vibrate(s.count === '¡A TOCAR!' ? [80, 40, 160] : 60);
+    lastCount = s.count;
+    $('bigmsg').innerHTML = s.count === 'VS' || !s.count
+      ? `🥊<br>¡PREPARATE!<small>${bandName(band)}<br>VS<br>${bandName(band === 'A' ? 'B' : 'A')}</small>`
+      : `<span class="pop" style="font-size:clamp(60px,30vw,160px);color:var(--c);text-shadow:0 0 24px var(--c)">${s.count}</span>`;
+  }
   if (s.phase === 'drumroll') $('bigmsg').innerHTML = '🥁🥁🥁<br>¿QUIEN GANA?<br><small>Mira la pantalla grande</small>';
   if (s.phase === 'winner') {
     const res = s.winner === 'tie' ? '🤝<br>¡EMPATE!' : s.winner === band ? '🏆<br>¡GANO TU BANDA!' : `😤<br>GANO ${bandName(s.winner)}`;

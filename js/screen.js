@@ -181,7 +181,7 @@ startBg($('bg'), () => ({
 // ---------- timer / HUD ----------
 function updatePhaseLabel() {
   const n = players.size;
-  const lbl = { lobby: 'LOBBY', live: '🔴 EN VIVO', drumroll: '🥁 …', winner: '🏆 GANADOR', vote: '🗳️ VOTACION', encore: '✨ ENCORE' }[S.phase];
+  const lbl = { countdown: '🥊 PREPARADOS', lobby: 'LOBBY', live: '🔴 EN VIVO', drumroll: '🥁 …', winner: '🏆 GANADOR', vote: '🗳️ VOTACION', encore: '✨ ENCORE' }[S.phase];
   $('phase').innerHTML = `${lbl} · <b>${n}</b> jugador${n === 1 ? '' : 'es'}${user ? '' : ' · sin-auth'}`;
 }
 function hud() {
@@ -189,7 +189,7 @@ function hud() {
   const tm = $('timer');
   if (S.phase === 'live' || S.phase === 'encore' || S.phase === 'vote') {
     tm.textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`; tm.classList.toggle('low', left <= 10);
-  } else { tm.textContent = S.phase === 'lobby' ? 'LISTOS' : '★'; tm.classList.remove('low'); }
+  } else { tm.textContent = S.phase === 'lobby' ? 'LISTOS' : S.phase === 'countdown' ? (S.count === 'VS' ? 'VS' : S.count || '') : '★'; tm.classList.remove('low'); }
   $('scoreA').textContent = S.scores.A; $('scoreB').textContent = S.scores.B;
   $('tugA').style.flexGrow = S.scores.A + 5; $('tugB').style.flexGrow = S.scores.B + 5;
   $('startBtn').style.display = S.phase === 'lobby' ? '' : 'none';
@@ -218,7 +218,7 @@ function broadcastState() {
   chan.send({ type: 'broadcast', event: 'state', payload: {
     phase: S.phase, left: Math.max(0, Math.ceil((S.endsAt - Date.now()) / 1000)), scores: S.scores, winner: S.winner,
     song: S.song && { name: S.song.name, comment: S.song.comment, band: S.song.band }, songId: S.song?.id, songBpm: S.song?.bpm, votes: v,
-    host: HOST_ID, names: S.names, win: tapWindow(), now: Date.now(), beat0: audioOn ? Date.now() - (synth.now - t0) * 1000 : 0, voteId: S.voteId, bpm: S.bpm, dur: { live: ROUND_SECONDS, vote: VOTE_SECONDS, encore: ENCORE_SECONDS }[S.phase] || 0,
+    host: HOST_ID, count: S.count, names: S.names, win: tapWindow(), now: Date.now(), beat0: audioOn ? Date.now() - (synth.now - t0) * 1000 : 0, voteId: S.voteId, bpm: S.bpm, dur: { live: ROUND_SECONDS, vote: VOTE_SECONDS, encore: ENCORE_SECONDS }[S.phase] || 0,
   } });
 }
 function broadcastSong() {
@@ -240,6 +240,7 @@ async function connect() {
     S.votes.set(payload.id, payload.choice === 'v1' ? 'v1' : 'v2'); renderVote();
   });
   input.subscribe();
+  prepIntro();
   chan.subscribe(async (status) => {
     if (status === 'SUBSCRIBED') { await chan.track({ role: 'host', at: Date.now() }); updatePhaseLabel(); broadcastState(); }
   });
@@ -270,12 +271,69 @@ const ov = $('ov');
 function overlay(html, cls = '') { ov.className = 'overlay show ' + cls; ov.innerHTML = html; }
 function hideOverlay() { ov.className = 'overlay'; ov.innerHTML = ''; }
 
+// ---------- intro estilo ring: ElevenLabs con marcas de tiempo → 3-2-1 sincronizado con la voz ----------
+let intro = null;
+const introText = (n) => `¡Señoras y señores! ¡En esta esquina... ${title2(n.A)}! ¡Y en esta otra esquina... ${title2(n.B)}! <break time="0.6s" /> ¿Están listos? <break time="0.5s" /> ¡TRES! <break time="0.7s" /> ¡DOS! <break time="0.7s" /> ¡UNO! <break time="0.6s" /> ¡A TOCAAAR!`;
+const MARKS = [['A', 'En esta esquina'], ['B', 'Y en esta otra'], ['3', '¡TRES'], ['2', '¡DOS'], ['1', '¡UNO'], ['GO', '¡A TOC']];
+function prepIntro() { // se genera ANTES de presionar iniciar → arranque sin espera
+  const names = { ...S.names }, text = introText(names);
+  intro = { key: names.A + '|' + names.B, p: (async () => {
+    const { data: ses } = await sb.auth.getSession();
+    const r = await fetch(SUPABASE_URL + '/functions/v1/announce', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (ses.session?.access_token || SUPABASE_ANON_KEY) },
+      body: JSON.stringify({ text, timestamps: true, hype: true }),
+    });
+    if (!r.ok) throw new Error('intro ' + r.status);
+    const d = await r.json();
+    const chars = d.alignment.characters.join(''), st = d.alignment.character_start_times_seconds;
+    const marks = MARKS.map(([k, w]) => [k, st[chars.indexOf(w)] ?? null]).filter(([, t]) => t !== null);
+    const bin = atob(d.audio_base64), bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return { bytes: bytes.buffer, marks };
+  })() };
+  intro.p.catch((e) => console.warn('[intro] sin voz precargada:', e.message));
+}
 async function startRound() {
   if (S.phase !== 'lobby' || !audioOn) return;
-  S.scores = { A: 0, B: 0 }; S.winner = null; S.song = null; S.names = randomNames(); showNames(); pattern = { A: [], B: [], E: [] };
-  stepHits = new Map(); bandStats = { A: {}, B: {} }; pstats.clear();
-  S.phase = 'live'; S.endsAt = Date.now() + ROUND_SECONDS * 1000; S.roundId = null;
-  synth.perc(3, synth.now + 0.02, 0.8, 0);
+  S.scores = { A: 0, B: 0 }; S.winner = null; S.song = null; pattern = { A: [], B: [], E: [] };
+  stepHits = new Map(); bandStats = { A: {}, B: {} }; pstats.clear(); S.roundId = null;
+  S.phase = 'countdown'; S.count = 'VS'; S.endsAt = 0; $('lastSong').style.display = 'none';
+  overlay(`<h2 class="glow-e">🥊 BATALLA DE BANDAS 🥊</h2>
+    <h1 class="glow-a" id="vsA" style="opacity:.2;transition:opacity .3s">${S.names.A}</h1>
+    <h2 class="glow-e">VS</h2>
+    <h1 class="glow-b" id="vsB" style="opacity:.2;transition:opacity .3s">${S.names.B}</h1>
+    <h1 id="cnt" class="glow-e" style="font-size:clamp(60px,14vw,260px);min-height:1.1em"></h1>`);
+  updatePhaseLabel(); broadcastState();
+  const show = (k) => {
+    if (S.phase !== 'countdown') return;
+    if (k === 'A' || k === 'B') { const el = $('vs' + k); if (el) { el.style.opacity = 1; el.classList.add('pop'); } synth.perc(3, synth.now, 0.5, k === 'A' ? -0.5 : 0.5); return; }
+    S.count = k === 'GO' ? '¡A TOCAR!' : k;
+    const c = $('cnt'); if (c) { c.textContent = S.count; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); }
+    synth.perc(0, synth.now, 1, 0); if (k === 'GO') synth.perc(3, synth.now, 1, 0);
+    broadcastState();
+    if (k === 'GO') setTimeout(goLive, 350);
+  };
+  let it = null;
+  try { if (intro?.key === S.names.A + '|' + S.names.B) it = await Promise.race([intro.p, new Promise((_, r) => setTimeout(() => r(new Error('lento')), 4000))]); }
+  catch (e) { console.warn('[intro]', e.message); }
+  if (it) {
+    const buf = await synth.ctx.decodeAudioData(it.bytes.slice(0));
+    const src = synth.ctx.createBufferSource(), g = synth.ctx.createGain();
+    g.gain.value = 1.3; src.buffer = buf; src.connect(g).connect(synth.ctx.destination);
+    const t0 = synth.now + 0.05; src.start(t0);
+    for (const [k, t] of it.marks) later(t0 + t, () => show(k));
+    if (!it.marks.some(([k]) => k === 'GO')) later(t0 + buf.duration, () => show('GO'));
+  } else { // respaldo: voz del navegador palabra por palabra
+    const say = (w) => { try { const u = new SpeechSynthesisUtterance(w); u.lang = 'es-MX'; u.rate = 1.1; speechSynthesis.speak(u); } catch {} };
+    [['A', 0.3], ['B', 1.3], ['3', 2.5], ['2', 3.5], ['1', 4.5], ['GO', 5.5]].forEach(([k, t]) => setTimeout(() => {
+      show(k); if (!['A', 'B'].includes(k)) say(k === 'GO' ? '¡A tocar!' : { 3: 'tres', 2: 'dos', 1: 'uno' }[k]);
+    }, t * 1000));
+  }
+}
+async function goLive() {
+  if (S.phase !== 'countdown') return;
+  S.phase = 'live'; S.count = null; S.endsAt = Date.now() + ROUND_SECONDS * 1000;
   hideOverlay(); renderSlots(); broadcastState();
   if (user) {
     const { data, error } = await sb.from('rounds').insert({ bpm: S.bpm, host_id: user.id }).select('id').single();
@@ -423,6 +481,7 @@ function finishEncore() {
   S.phase = 'lobby'; rebaseClock(BPM); $('screen').classList.remove('encore'); ov.style.background = '';
   confetti($('confetti'), [BANDS.A.color, BANDS.B.color, BANDS.E.color]); synth.fanfare();
   hideOverlay(); encoreSprites.clear(); S.endsAt = 0;
+  S.names = randomNames(); showNames(); prepIntro(); // nombres de la próxima ronda + su intro precargada
   if (S.song) { $('lastSong').style.display = 'flex'; $('lastName').textContent = '🎵 ' + S.song.name; }
   updatePhaseLabel(); broadcastState();
 }
