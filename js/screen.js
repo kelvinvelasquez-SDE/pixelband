@@ -273,7 +273,7 @@ function hideOverlay() { ov.className = 'overlay'; ov.innerHTML = ''; }
 
 // ---------- intro estilo ring: ElevenLabs con marcas de tiempo → 3-2-1 sincronizado con la voz ----------
 let intro = null;
-const introText = (n) => `¡Señoras y señores! ¡En esta esquina... ${title2(n.A)}! ¡Y en esta otra esquina... ${title2(n.B)}! <break time="0.6s" /> ¿Están listos? <break time="0.5s" /> ¡TRES! <break time="0.7s" /> ¡DOS! <break time="0.7s" /> ¡UNO! <break time="0.6s" /> ¡A TOCAAAR!`;
+const introText = (n) => `¡Señoras y señores! ¡En esta esquina... ${title2(n.A)}! ¡Y en esta otra esquina... ${title2(n.B)}! <break time="0.6s" /> ¿Están listos? <break time="0.5s" /> ¡TRES! <break time="0.7s" /> ¡DOS! <break time="0.7s" /> ¡UNO! <break time="0.6s" /> ¡A TOCAR!`;
 const MARKS = [['A', 'En esta esquina'], ['B', 'Y en esta otra'], ['3', '¡TRES'], ['2', '¡DOS'], ['1', '¡UNO'], ['GO', '¡A TOC']];
 function prepIntro() { // se genera ANTES de presionar iniciar → arranque sin espera
   const names = { ...S.names }, text = introText(names);
