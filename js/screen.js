@@ -1,6 +1,6 @@
 // PixelBand — PANTALLA = HOST: beat clock, cuantización, bots, puntaje, ganador, encore
 import { sb, ensureAuth, room, uuid } from './sb.js';
-import { BANDS, INSTRUMENTS, INST_ORDER, avatarsFor, ROUND_SECONDS, ENCORE_SECONDS, BPM } from './config.js';
+import { BANDS, INSTRUMENTS, INST_ORDER, avatarsFor, ROUND_SECONDS, ENCORE_SECONDS, BPM, SUPABASE_URL, SUPABASE_ANON_KEY } from './config.js';
 import { Synth } from './audio.js';
 import { Sprite } from './sprite.js';
 import { startBg, confetti } from './bg.js';
@@ -337,8 +337,39 @@ async function showWinner() {
   S.song = { ...named, band: w, bpm: S.bpm, pattern: pat };
   $('songName') && ($('songName').textContent = `🎵 “${named.name}”`);
   $('songComment') && ($('songComment').textContent = (named.ai ? '🤖 ' : '') + named.comment);
+  const who = w === 'tie' ? '¡Empate épico entre las dos bandas!' : `¡La banda ganadora es... ${title2(S.names[w])}!`;
+  const speech = announce(`${who} Su canción se llama: ¡${named.name}! ${named.comment}`); // presentador con voz
   await persist(w, stats); broadcastState(); if (!S.song.id) broadcastSong(); // con DB, los cels leen la canción de Postgres
-  setTimeout(startVote, 9000);
+  const secs = await speech;                                     // la votación espera a que termine de hablar
+  setTimeout(startVote, Math.min(25000, Math.max(7000, secs * 1000 + 2500)));
+}
+const ACC = { VOLCAN: 'Volcán', CUANTICOS: 'Cuánticos', GALACTICOS: 'Galácticos', ELECTRICOS: 'Eléctricos', ESCUADRON: 'Escuadrón', LEGION: 'Legión', NEON: 'Neón' };
+const title2 = (t) => t.split(' ').map((w) => ACC[w] || (w.length <= 3 ? w.toLowerCase() : w[0] + w.slice(1).toLowerCase())).join(' ').replace(/^./, (c) => c.toUpperCase()); // voz: "LOS REYES DEL VOLCAN" → "Los Reyes del Volcán"
+
+// ---------- presentador: ElevenLabs (Edge Function `announce`) → respaldo voz del navegador ----------
+async function announce(text) {
+  try {
+    const { data: ses } = await sb.auth.getSession();
+    const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 8000);
+    const r = await fetch(SUPABASE_URL + '/functions/v1/announce', {
+      method: 'POST', signal: ctl.signal,
+      headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + (ses.session?.access_token || SUPABASE_ANON_KEY) },
+      body: JSON.stringify({ text }),
+    });
+    clearTimeout(tm);
+    if (!r.ok || !(r.headers.get('content-type') || '').includes('audio')) throw new Error('announce ' + r.status);
+    const buf = await synth.ctx.decodeAudioData(await r.arrayBuffer());
+    const src = synth.ctx.createBufferSource(), g = synth.ctx.createGain();
+    g.gain.value = 1.3; src.buffer = buf; src.connect(g).connect(synth.ctx.destination); src.start();
+    return buf.duration;
+  } catch (e) {
+    console.warn('[voz] respaldo del navegador:', e.message);
+    try {
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'es-MX'; u.rate = 1.05; u.pitch = 0.9;
+      const v = speechSynthesis.getVoices().find((x) => x.lang.startsWith('es')); if (v) u.voice = v;
+      speechSynthesis.speak(u); return text.length * 0.065;
+    } catch { return 0; }
+  }
 }
 async function persist(w, stats) {
   if (!user || !S.roundId) return;

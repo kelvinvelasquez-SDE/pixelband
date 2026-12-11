@@ -16,6 +16,7 @@ La pantalla es el host y lleva un beat clock en WebAudio. Cada toque se *snapea*
 | **RLS** | el jugador solo inserta/actualiza su propia fila; el host solo sus rondas ([supabase/policies.sql](supabase/policies.sql)) |
 | **Storage** | bucket público `pixelband` con las tiras de los avatares |
 | **Edge Functions** | `name-song`: la IA (gpt-4o-mini → gpt-4.1-mini) nombra y comenta la canción; la API key nunca llega al cliente. Si falla, se usan nombres locales |
+| **Edge Functions** | `announce`: voz de presentador con ElevenLabs (TTS) que anuncia la banda y la canción ganadoras; key solo en secrets. Respaldo: voz del navegador |
 | **Cron** | `pg_cron` cada minuto cierra las rondas huérfanas de más de 120 s |
 
 ## Escala (plan Free: 100 eventos Realtime/s, contando cada entrega)
