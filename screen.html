@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PixelBand — Pantalla</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/css/style.css">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
+</head>
+<body class="crt">
+<canvas id="bg"></canvas>
+<main class="screen" id="screen">
+  <header class="top">
+    <div class="logo">PIXELBAND</div>
+    <div class="phase" id="phase">CONECTANDO…</div>
+  </header>
+  <section class="stage">
+    <div class="band A" id="bandA">
+      <div class="band-head"><div class="band-name">BANDA CIAN</div><div class="band-score" id="scoreA">0</div></div>
+      <div class="band-count" id="countA">👥 0</div>
+      <div class="slots" id="slotsA"></div>
+      <div class="energy"><i id="enA"></i></div>
+    </div>
+    <div class="center">
+      <div class="timer" id="timer">--</div>
+      <div class="beat" id="beat"><i></i><i></i><i></i><i></i></div>
+      <div class="cta" id="cta">📱 ESCANEA<br>Y TOCA</div>
+      <div class="qrbox" id="qr"></div>
+      <div class="joinurl" id="joinurl"></div>
+      <div id="controls" style="display:flex;flex-direction:column;gap:1vh;align-items:center">
+        <button class="btn" id="startBtn">▶ INICIAR RONDA</button>
+        <div id="lastSong" style="display:none;flex-direction:column;gap:.8vh;align-items:center">
+          <div class="joinurl" id="lastName"></div>
+          <div style="display:flex;gap:.6vw"><button class="btn ghost" id="replayBtn">▶ REPLAY</button><button class="btn ghost" id="midiBtn">⬇ MIDI</button></div>
+        </div>
+      </div>
+      <div class="keys">ESPACIO ronda · R replay · D midi · A aplausómetro</div>
+    </div>
+    <div class="band B" id="bandB">
+      <div class="band-head"><div class="band-name">BANDA ROJA</div><div class="band-score" id="scoreB">0</div></div>
+      <div class="band-count" id="countB">👥 0</div>
+      <div class="slots" id="slotsB"></div>
+      <div class="energy"><i id="enB"></i></div>
+    </div>
+  </section>
+  <footer><div class="tug"><div class="ta" id="tugA" style="flex-grow:1"></div><div class="tb" id="tugB" style="flex-grow:1"></div><div class="mid"></div></div></footer>
+</main>
+<div class="overlay show" id="ov"><h1 class="logo">PIXELBAND</h1><p>Juego musical en vivo · Supabase Realtime</p><button class="btn" id="audioBtn">🔊 ACTIVAR AUDIO</button></div>
+<canvas id="confetti"></canvas>
+<script type="module" src="/js/screen.js"></script>
+</body>
+</html>
