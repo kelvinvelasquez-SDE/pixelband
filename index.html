@@ -3,24 +3,62 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PixelBand — batalla de bandas en vivo</title>
-<meta name="description" content="Juego musical multijugador en vivo con Supabase Realtime: escanea, toca y gana.">
+<meta name="description" content="Batalla de bandas pixel art en vivo: el público escanea un QR, toca 4 pads en su celular y la pantalla grande suena a tiempo gracias a la cuantización rítmica. Supabase Realtime, Auth anónima, Postgres + RLS, Storage, Edge Functions con IA y voz, pg_cron.">
+<meta property="og:title" content="PixelBand — batalla de bandas en vivo">
+<meta property="og:description" content="Escanea, toca y gana: el público es la banda. Supabase Realtime + IA + voz de presentador.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎸</text></svg>">
 <script>if (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) && !location.hash) location.replace('/play');</script>
+<style>
+  html, body { overflow-y: auto; }
+  .landing { height: auto; min-height: 100vh; padding: 5vh 4vw 8vh; gap: 4vh; }
+  .vsrow { display: flex; align-items: flex-end; justify-content: center; gap: 1.2vw; flex-wrap: wrap; }
+  .vsrow .vs { font-size: clamp(18px, 3vw, 48px); color: var(--e); text-shadow: 0 0 16px var(--e); align-self: center; margin: 0 1vw; }
+  .vsrow .a { filter: drop-shadow(0 0 10px var(--a)); } .vsrow .b { filter: drop-shadow(0 0 10px var(--b)); }
+  .steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.4vw; max-width: 1200px; width: 100%; }
+  .step { border: 3px solid var(--c); border-radius: 14px; padding: 2.4vh 1.4vw; text-align: left; background: rgba(0,0,0,.4); box-shadow: 0 0 20px var(--g); }
+  .step b { display: block; font-size: clamp(11px, 1.2vw, 20px); color: var(--c); margin-bottom: 1.4vh; text-shadow: 0 0 10px var(--c); }
+  .step span { font-size: clamp(9px, .85vw, 14px); line-height: 1.9; color: #dfe6ff; }
+  .s1 { --c: var(--a); --g: rgba(44,232,245,.25); } .s2 { --c: var(--e); --g: rgba(255,210,63,.25); } .s3 { --c: var(--b); --g: rgba(255,0,68,.25); }
+  .tech { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; max-width: 1100px; }
+  .tech i { font-style: normal; font-size: clamp(8px, .75vw, 12px); padding: 8px 12px; border-radius: 8px; border: 2px solid #3ecf8e; color: #3ecf8e; }
+  @media (max-width: 800px) { .steps { grid-template-columns: 1fr; } }
+</style>
 </head>
 <body class="crt">
 <canvas id="bg"></canvas>
 <main class="landing">
   <div class="logo">PIXELBAND</div>
-  <p>Batalla de bandas en vivo. La pantalla es el escenario; tu celular, el instrumento.<br>Cada toque se cuantiza al beat: todos suenan a tiempo sin saber música.</p>
+  <p style="font-size:clamp(10px,1.3vw,20px);color:#fff">El público es la banda. Escanea, toca y gana la batalla en la pantalla grande.</p>
+  <div class="vsrow" id="vsrow"></div>
   <div class="row">
-    <a href="/screen" style="background:var(--a);box-shadow:0 0 30px var(--a)">📺 PANTALLA</a>
+    <a href="/screen" style="background:var(--a);box-shadow:0 0 30px var(--a)">📺 ABRIR PANTALLA</a>
     <a href="/play" style="background:var(--b);color:#fff;box-shadow:0 0 30px var(--b)">📱 TOCAR</a>
   </div>
-  <p>Supabase: Realtime (Broadcast + Presence) · Auth anónima · Postgres + RLS · Storage · Edge Functions (IA) · pg_cron</p>
+  <div class="steps">
+    <div class="step s1"><b>1 · ESCANEA</b><span>QR en el proyector → entras con un toque (Auth anónima). Te asigna la banda con menos gente y el instrumento que falta.</span></div>
+    <div class="step s2"><b>2 · TOCA A TIEMPO</b><span>4 drum-pads en tu cel. Cada toque se cuantiza al beat del host: la multitud suena a tiempo sin saber música.</span></div>
+    <div class="step s3"><b>3 · GANA</b><span>Presentador estilo ring con 3-2-1, redoble, ganador con confeti. La IA bautiza tu canción, una voz la anuncia y te la llevas en MIDI.</span></div>
+  </div>
+  <div class="tech">
+    <i>REALTIME BROADCAST + PRESENCE</i><i>AUTH ANONIMA</i><i>POSTGRES + RLS</i><i>STORAGE</i><i>EDGE FUNCTIONS · IA + ELEVENLABS</i><i>PG_CRON</i>
+  </div>
+  <p>Escala en plan Free: toques por canal fan-in con lotes adaptativos · limitador de voces sin saturación con 80 jugadores · encore con votación en vivo · aplausómetro</p>
 </main>
-<script type="module">import { startBg } from '/js/bg.js'; startBg(document.getElementById('bg'));</script>
+<script type="module">
+  import { startBg } from '/js/bg.js';
+  import { Sprite } from '/js/sprite.js';
+  startBg(document.getElementById('bg'), () => ({ beat: (performance.now() / 536) % 1, ea: .7, eb: .7, mode: 'AB' }));
+  const row = document.getElementById('vsrow'), sp = [];
+  const s = innerWidth > 2300 ? 2 : 1;
+  const add = (av, cls) => { const d = document.createElement('div'); d.className = cls; row.appendChild(d); sp.push(new Sprite(d, av, s)); };
+  ['hongo', 'dino', 'gato'].forEach((a) => add(a, 'a'));
+  const v = document.createElement('div'); v.className = 'vs'; v.textContent = 'VS'; row.appendChild(v);
+  ['robot', 'oso', 'mapache'].forEach((a) => add(a, 'b'));
+  let i = 0; setInterval(() => sp[i++ % sp.length].hit(performance.now()), 268);
+  (function loop(t) { sp.forEach((x) => x.tick(t)); requestAnimationFrame(loop); })(0);
+</script>
 </body>
 </html>
